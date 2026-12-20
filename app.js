@@ -1,3 +1,4 @@
+import {evaluate} from './evaluate.js'
 import {cards,chapters,modes} from './data.js'
 import {fresh,summary,save,load,record,validate} from './store.js'
 import * as audio from './speech.js'
@@ -41,7 +42,7 @@ function render(page=screen){
  const list=chapters.map(([t,d],i)=>btn('chapter:'+i,`<em>${number(i+1)}</em><div>${t}<small>${d}</small></div>${icon(i===s.week?'CircleCheck':'ChevronRight')}`,'row '+(i===s.week?'current':''))).join('')
  const review=`<p>어려웠던 표현은 바로, 성공한 표현은 1일과 3일 뒤에 다시 연습해요.</p>${due.length?btn('due','복습 시작 · '+due.length+'개','primary full'):''}${weak.map(k=>btn('retry:'+k.id+','+k.mode,`<div>${cards[k.id].cue}<small>${modes[k.mode]} · ${k.due<=Date.now()?'지금 복습':new Date(k.due).toLocaleDateString('ko-KR')}</small></div>${icon('ChevronRight')}`,'row')).join('')||'<section class="panel">복습할 표현이 없어요. 오늘의 챕터를 시작해 보세요.</section>'}`
  const week=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()-6+i);return d})
- const stats=`<section class="panel"><small>LEVEL ${level}</small><h1>${xp} XP</h1>${bar(xp%100)}<p>다음 레벨까지 ${100-xp%100} XP</p></section><h3>최근 7일 · 완료한 문제</h3><div class="panel week">${week.map(d=>`<div>${'일월화수목금토'[d.getDay()]}<b>${days[d.toDateString()]||0}</b></div>`).join('')}</div><h3>훈련별 누적 성과</h3><section class="panel">${modes.map((m,i)=>{const a=s.events.filter(e=>e.mode===i);return `<div class="between"><b>${m}</b>${a.filter(e=>e.ok).length} / ${a.length}</div>`}).join('')}<p>듣기는 정답 수, 말하기는 스스로 성공으로 표시한 수예요. 같은 문제를 바로 반복하면 XP가 추가되지 않아요.</p></section>`
+ const stats=`<section class="panel"><small>LEVEL ${level}</small><h1>${xp} XP</h1>${bar(xp%100)}<p>다음 레벨까지 ${100-xp%100} XP</p></section><h3>최근 7일 · 완료한 문제</h3><div class="panel week">${week.map(d=>`<div>${'일월화수목금토'[d.getDay()]}<b>${days[d.toDateString()]||0}</b></div>`).join('')}</div><h3>훈련별 누적 성과</h3><section class="panel">${modes.map((m,i)=>{const a=s.events.filter(e=>e.mode===i);return `<div class="between"><b>${m}</b>${a.filter(e=>e.ok).length} / ${a.length}</div>`}).join('')}<p>듣기는 정답 수, 말하기는 평가 후 성공으로 기록한 수예요. 같은 문제를 바로 반복하면 XP가 추가되지 않아요.</p></section>`
  const settings=`<h3>화면 테마</h3><div class="choices">${['auto','light','dark'].map((v,i)=>btn('theme:'+v,['기기 설정','밝게','어둡게'][i],s.theme===v?'active':'')).join('')}</div>
  <h3>영어 목소리</h3><select id="voice" aria-label="영어 목소리"></select>${rates()}${btn('sample',icon('Volume2')+' 영어 음성 테스트','tile full')}<p id="status" role="status"></p>
  <h3>기기 상태</h3><section class="panel"><div>${navigator.standalone||matchMedia('(display-mode: standalone)').matches?'홈 화면 앱':'브라우저'} · ${isSecureContext?'보안 연결':'HTTPS 필요'}</div>
@@ -93,17 +94,23 @@ function question(){
  const listen=`${btn('play',icon('Volume2',32),'round','영어 재생')}${rates()}${btn('reveal','영어 자막 보기','link')}<h2 id="caption" lang="en" hidden>${line}</h2>`
  const example=`<div id="answers" hidden><small>응답 예시</small><h3 lang="en">${c.a}</h3><p lang="en">${c.b}</p>${btn('model',icon('Volume2',18)+' 예시 듣기','link')}</div>`
  const talk=`${m===3?btn('hint','상황 힌트','link')+'<p id="hint" hidden>'+c.cue+'</p>':''}
- <div id="recorder">${audio.canRecord?btn('record',icon('Mic',34),'round mic','녹음 시작'):'녹음 미지원 · 소리 내어 읽거나 입력하세요.'}
- <div id="recText">${audio.canRecord?'눌러서 녹음 · 최대 30초':''}</div>
+ ${audio.Recognition?btn('recognize',icon('Mic',26)+' 말하고 평가받기','primary full speech')+'<p class="privacy">기기 음성 인식 서비스가 서버로 음성을 보낼 수 있어요.</p>':'<p>음성 인식 미지원 · 키보드 받아쓰기나 직접 입력을 이용하세요.</p>'}
+ <div role="status" id="heard"></div>
+ <div id="response" ${audio.Recognition?'hidden':''}>
+ <label for="answer">내 답변 · 잘못 들린 부분을 고칠 수 있어요</label>
+ <textarea rows="2" maxlength="600" id="answer" lang="en" placeholder="영어로 답하기" aria-label="영어 답변"></textarea>
+ ${btn('evaluate','입력한 답변 평가','tile full')}
+ <div id="compare" aria-live="polite"></div></div>
+ ${btn('type','직접 입력하기','link')}
+ <div id="recorder">${audio.canRecord?btn('record',icon('Mic',20)+' 녹음해서 듣기','tile full','녹음 시작'):'녹음 미지원 · 소리 내어 읽거나 입력하세요.'}
+ <div id="recText">${audio.canRecord?'내 목소리 비교용 · 최대 30초 · 자동 평가 제외':''}</div>
  <audio controls hidden playsinline></audio></div>
- <details><summary>영어로 입력하거나 음성 인식하기</summary>
- ${audio.Recognition?'<p>인식은 녹음과 별개예요. 브라우저가 외부 서버로 음성을 보낼 수 있어요.</p>'+btn('recognize','영어 음성 인식 시작','tile full'):'<p>이 환경에서는 인식을 지원하지 않아요. 직접 입력하세요.</p>'}
- <input id="answer" lang="en" placeholder="영어로 답하기" aria-label="영어 답변"><div id="compare"></div></details>
- ${btn('show','예시와 비교하기','primary full')}${example}
- <div id="grade" hidden><p>뜻을 전달했나요? 예시와 달라도 괜찮아요.</p><div class="choices">${btn('grade:0','다시 연습')}${btn('grade:1','말했어요','active')}</div></div>`
+ ${btn('show','예시와 비교하기','link')}${example}
+ <div id="grade" hidden><p>직접 판정해서 다음으로</p><div class="choices">${btn('grade:0','복습에 추가')}${btn('grade:1','말했어요','active')}</div></div>`
  app.innerHTML=`<article>${top}<small>${test?'기기 테스트 · 학습 기록 제외':modes[m]+' · '+chapters[c.week][0]}</small><h2>${['어떤 뜻으로 말했나요?','듣고 따라 말해 보세요',c.cue,'미아에게 대답해 보세요'][m]}</h2>
- <section class="panel focus">${m===2?'':listen}<div id="status" role="status"></div>${test?'<p>영어가 들리면 아래 버튼으로 녹음해 보세요. 녹음을 멈추고 직접 재생한 다음, 아래 입력 메뉴에서 인식을 따로 시도하세요.</p>':''}${m===0?choices.map(x=>btn('pick:'+x.id,x.meaning,'tile full')).join('')+'<div id="feedback"></div>':talk}</section></article>`
+ <section class="panel focus">${m===2?'':listen}<div id="status" role="status"></div>${test?'<p>말하고 평가받기와 녹음해서 듣기를 각각 확인하세요.</p>':''}${m===0?choices.map(x=>btn('pick:'+x.id,x.meaning,'tile full')).join('')+'<div id="feedback"></div>':talk}</section></article>`
  window.scrollTo(0,0)
+ if(m&& !audio.Recognition)$('[data-do=type]').hidden=true
  if(test){
   $('[data-do=show]').outerHTML=btn('exit','점검 마치기','primary full')
  }
@@ -124,24 +131,36 @@ function finish(){
 }
 function lock(value){
  busy=value
+ if($('#answer'))$('#answer').disabled=value
+ if($('audio'))$('audio').controls=!value
  for(const b of app.querySelectorAll('button'))b.disabled=value&&!['exit','stop','cancel'].includes(b.dataset.do)
 }
 function resetMic(){
- const b=$('.mic')
- if(b){b.dataset.do='record';b.innerHTML=icon('Mic',34);b.setAttribute('aria-label','녹음 시작');b.classList.remove('live');$('#recText').textContent='눌러서 녹음 · 최대 30초'}
+ const b=$('#recorder button')
+ if(b){b.dataset.do='record';b.innerHTML=icon('Mic',20)+' 녹음해서 듣기';b.setAttribute('aria-label','녹음 시작');b.classList.remove('live');$('#recText').textContent='내 목소리 비교용 · 최대 30초 · 자동 평가 제외'}
  const a=$('[data-do=cancel]')
- if(a){a.dataset.do='recognize';a.textContent='영어 음성 인식 시작'}
+ if(a){$('#response').hidden=false;a.dataset.do='recognize';a.innerHTML=icon('Mic',26)+' 말하고 평가받기'}
  lock(false)
 }
-function compare(){
- const t=$('#answer').value.trim()
- if(!t||$('#answers').hidden){$('#compare').textContent='';return}
- const c=cards[task().id]
- const words=x=>x.toLowerCase().replace(/[‘’]/g,"'").match(/[a-z']+/g)||[]
- const w=words(t)
- $('#compare').innerHTML='<p>예시와 겹치는 단어만 표시해요. 발음이나 의미를 채점하지 않아요.</p>'+words(c.a).map(v=>w.includes(v)?'<mark>'+v+'</mark>':v).join(' ')
+function editAnswer(){
+ $('#response').hidden=false
+ $('[data-do=type]').hidden=true
+ $('#compare').textContent=''
+ $('#grade').hidden=true
+ $('[data-do=evaluate]').hidden=false
 }
-app.oninput=e=>{if(e.target.id==='answer')compare()}
+function compare(){
+ const {id,mode,test}=task()
+ const result=evaluate(cards[id],mode,$('#answer').value)
+ const next=test||result.ok===null?'':btn('grade:'+Number(result.ok),result.ok?'성공 기록 후 다음':'복습에 추가하고 다음','primary full')
+ $('#compare').innerHTML=`<section class="assessment ${result.ok?'pass':''}"><b>${esc(result.title)}</b><p>${esc(result.detail)}</p><small>인식문·입력문 기준 규칙 평가예요. 발음은 평가하지 않아요.</small>${next}</section>`
+ $('[data-do=evaluate]').hidden=true
+ $('#answers').hidden=false
+ $('#grade').hidden=!!test
+ if($('[data-do=show]'))$('[data-do=show]').hidden=true
+ $('#response').scrollIntoView({block:'nearest'})
+}
+app.oninput=e=>{if(e.target.id==='answer'){editAnswer();$('#heard').textContent=''}}
 app.onchange=async e=>{
  const f=e.target
  if(f.id==='voice'){s.voice=f.value;persist()}
@@ -202,7 +221,7 @@ app.onclick=async e=>{
  case 'record':
   lock(true);$('#recText').textContent='마이크 권한 확인 중…';status('')
   return audio.capture(()=>{
-   b.dataset.do='stop';b.disabled=false;b.setAttribute('aria-label','녹음 중지');b.innerHTML=icon('Square',28);b.classList.add('live');$('#recText').textContent='녹음 중 · 눌러서 중지'
+   b.dataset.do='stop';b.disabled=false;b.setAttribute('aria-label','녹음 중지');b.innerHTML=icon('Square',22)+' 녹음 중지';b.classList.add('live');$('#recText').textContent='녹음 중 · 눌러서 중지'
   },url=>{
    resetMic()
    if(!url)return status('녹음 실패 · 마이크 권한을 확인하거나 직접 입력하세요.')
@@ -210,15 +229,31 @@ app.onclick=async e=>{
    status('녹음 완료 · 내 목소리를 들어 보세요.')
   })
  case 'stop':return audio.stopRecording()
+ case 'type':editAnswer();return $('#answer').focus()
+ case 'evaluate':$('#answer').blur();return compare()
  case 'recognize':
+  editAnswer()
+  $('#answer').value=''
+  $('#response').hidden=true
+  $('#answers').hidden=true
+  if($('[data-do=show]'))$('[data-do=show]').hidden=false
+  $('#heard').textContent=''
+  status('')
   b.dataset.do='cancel';b.textContent='듣는 중… 취소';lock(true)
   return audio.recognize(value=>{
    resetMic()
-   if(value){$('#answer').value=value;compare();b.textContent='다시 인식하기'}
-   else {status('인식 실패 · 직접 입력하거나 녹음을 이용하세요.');b.textContent='인식 실패 · 다시 시도'}
+   editAnswer()
+   if(value){
+    $('#answer').value=value
+    $('#heard').textContent='음성 인식 완료'
+    b.innerHTML=icon('Mic',26)+' 다시 말하고 평가받기'
+    compare()
+   }else{
+    $('#heard').textContent='인식하지 못했어요. 다시 말하거나 아래에 입력하세요.'
+   }
   })
  case 'cancel':audio.silence();return resetMic()
- case 'show':b.hidden=true;$('#answers').hidden=false;$('#grade').hidden=false;compare();$('#grade').scrollIntoView({block:'nearest'});return
+ case 'show':b.hidden=true;$('#answers').hidden=false;$('#grade').hidden=false;$('#grade').scrollIntoView({block:'nearest'});return
  case 'grade':return grade(!!n)
  }
 }

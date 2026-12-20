@@ -74,3 +74,15 @@ mark{color:var(--accent);background:var(--mint)}
 @media(max-width:390px){main{padding-inline:14px}.tile{font-size:15px;gap:6px;padding:9px}.badge{width:37px;height:39px}.hero{padding:5%;font-size:14px}.hero .primary{padding:0 12px;font-size:14px;margin-top:14px}.choices{gap:1px}.times button{font-size:13px}}
 @media(max-width:350px){.tile>svg:last-child{display:none}.brand{font-size:19px}.hero h1{font-size:22px}.hero{background-position:56% center}.hero .primary{margin-top:10px}.tile{font-size:14px}}
 @media(min-width:600px){main{padding-top:27px}.hero{font-size:18px}.tiles .tile{padding:19px}nav{border-radius:23px 23px 0 0}}
+.speech{font-size:18px;background:#008575;min-height:62px;margin-top:14px}
+.speech[data-do=cancel],#recorder .live{background:#bf3442;color:white}
+.privacy,#recText{font-size:12px;margin:6px 0 12px}
+#heard{color:var(--accent);font-size:14px;font-weight:650}
+#response{text-align:left;scroll-margin:12px}
+#response label{display:block;margin-top:12px;color:var(--sub);font-size:14px}
+#answer{display:block;width:100%;border-radius:14px;padding:12px;border:1px solid var(--line);font:inherit;font-size:18px;line-height:1.35;color:var(--text);background:var(--bg);resize:vertical;margin:6px 0}
+.assessment{padding:15px;border:1px solid var(--line);background:var(--bg);border-radius:16px;margin:12px 0}
+.assessment.pass{background:var(--mint)}
+.assessment p{white-space:pre-line;overflow-wrap:anywhere;color:var(--text);margin:8px 0}
+.assessment small{font-weight:500;color:var(--sub);letter-spacing:0}
+.assessment .primary{margin-top:12px}

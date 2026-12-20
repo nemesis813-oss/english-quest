@@ -7,8 +7,12 @@ export function silence(){
  token++
  clearTimeout(timer)
  synth?.cancel()
- asr?.abort()
+ const active=asr
  asr=null
+ if(active){
+  active.onresult=active.onerror=active.onend=null
+  try{active.abort()}catch{}
+ }
  if(rec?.state==='recording')rec.stop()
  rec=null
  stream?.getTracks().forEach(t=>t.stop())
@@ -73,7 +77,7 @@ export function recognize(done){
  try{
   const r=asr=new Recognition()
   r.lang='en-US'
-  r.onresult=e=>finish(e.results[0][0].transcript)
+  r.onresult=e=>finish(e.results?.[0]?.[0]?.transcript?.trim()||'')
   r.onerror=r.onend=()=>finish('')
   timer=setTimeout(()=>finish(''),15000)
   r.start()
